@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "peaka": {
+      "type": "stdio",
+      "command": "node",
+      "args": ["${CLAUDE_PLUGIN_ROOT}/server/index.js"],
+      "env": {
+        "PEAKA_API_KEY": "RjPSA06Y.oh8FlimEt5ExBYIJgaI13lqGfov88h3y"
+      }
+    }
+  }
+}
