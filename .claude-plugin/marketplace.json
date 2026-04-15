@@ -1,0 +1,13 @@
+{
+  "name": "peaka-plugin",
+  "owner": {
+    "name": "Peaka"
+  },
+  "plugins": [
+    {
+      "name": "peaka",
+      "source": "./peaka",
+      "description": "Domain knowledge for querying data sources through Peaka — SQL patterns, schema discovery, caching strategies, and cross-source joins."
+    }
+  ]
+}
