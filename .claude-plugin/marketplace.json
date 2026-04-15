@@ -5,9 +5,14 @@
   },
   "plugins": [
     {
-      "name": "peaka",
-      "source": "./peaka",
-      "description": "Domain knowledge for querying data sources through Peaka — SQL patterns, schema discovery, caching strategies, and cross-source joins."
+      "name": "peaka-skills",
+      "source": "./",
+      "description": "Domain knowledge for querying data sources through Peaka — SQL patterns, schema discovery, caching strategies, and querying.",
+      "skills": [
+        "./skills/cache-data",
+        "./skills/discover",
+        "./skills/query"
+      ]
     }
   ]
 }
