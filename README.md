@@ -1,23 +1,21 @@
 # Peaka Plugin
 
-Peaka skills plus the Peaka MCP server — explore catalogs/schemas/tables, cache data, and run SQL against connected sources.
+Peaka skills plus the Peaka MCP server — explore project metadata, cache data, and run SQL against connected sources.
 
 ## Contents
 
 - `.claude-plugin/plugin.json` — plugin manifest
 - `.mcp.json` — Peaka MCP server configuration
-- `skills/` — bundled skills (`explore`, `cache-tables`, `query`)
+- `skills/` — bundled skills (`explore`, `cache-tables`, `query`, `report`)
 
 ## Installation
 
 Works the same in Claude Code (CLI), Claude Desktop, and Cowork — all use the `/plugin` command.
 
 ```
-/plugin marketplace add peaka/peaka-plugin
-/plugin install peaka@peaka-peaka-plugin
+/plugin marketplace add peakacom/peaka-plugin
+/plugin install peaka@peakacom-peaka-plugin
 ```
-
-Replace `peaka/peaka-plugin` with the actual GitHub `owner/repo` once published.
 
 ## Local development
 
