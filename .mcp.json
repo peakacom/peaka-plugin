@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "peaka": {
+      "type": "http",
+      "url": "https://mcp.peaka.studio/mcp"
+    }
+  }
+}

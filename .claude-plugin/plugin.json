@@ -1,0 +1,6 @@
+{
+  "name": "peaka",
+  "version": "0.1.0",
+  "description": "Peaka skills plus the peaka MCP server — explore catalogs/schemas/tables, cache data, and run SQL against connected sources.",
+  "author": { "name": "Peaka" }
+}

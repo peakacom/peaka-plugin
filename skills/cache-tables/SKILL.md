@@ -1,9 +1,9 @@
 ---
-name: cache-data
+name: cache-tables
 description: Use this skill when the user asks to "cache a table", "cache my data", "speed up queries", "enable caching", or when you need to cache tables before running a query. Prerequisites — you must already know which tables need caching (their catalogId, schemaName, tableName) and their isCacheable/isCached status from a prior peaka_list_tables call.
 ---
 
-# Cache Data in Peaka
+# Cache Tables in Peaka
 
 Cache tables in the user's Peaka project to improve query performance and ensure complete results. Some data sources (especially SaaS connectors) return limited results unless their tables are cached first.
 
