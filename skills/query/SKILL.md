@@ -17,7 +17,20 @@ Before running a query, make sure that:
 
 ## Execute the Query
 
-If you have identified a saved query that answers the user's request, use the Execute Query tool with the query id.
+If a saved query answers the user's request, run it with `peaka_execute_query` and its query ID.
 
-Otherwise use the Execute SQL Query tool. Make sure to take a look at the query guide before constructing your query, it's in the references folder of this skill.
+Otherwise, read the query guide in this skill's references folder, then run Trino SQL with
+`peaka_execute_sql_query`.
 
+## Read the Result
+
+An answer holds one page of rows: `columns`, `rows` (values as strings or `null`) and `returnedRows`.
+When more rows follow, it also has a `cursor` and a `note`.
+
+- For totals, counts and rankings, aggregate in SQL. Do not add up rows across pages.
+- Select only the columns you need; wide rows mean fewer rows per answer.
+- When the rows themselves are needed, call `peaka_read_query_page` with the cursor until no cursor
+  comes back. The query is not run again. Do not page with `LIMIT`/`OFFSET`.
+- If the answer has `ranAs`, Peaka rewrote your SQL to Trino; use `ranAs` for follow-up queries.
+
+The query guide lists the other answer fields and the page-size options.

@@ -1,6 +1,6 @@
 # Peaka Query Guide
 
-Reference for writing and executing queries through the Peaka Partner API. Peaka uses **Trino's ANSI SQL compliant query engine** — all SQL must follow Trino syntax.
+Reference for writing and running queries through the Peaka MCP tools. Peaka uses **Trino's ANSI SQL compliant query engine** — all SQL must follow Trino syntax.
 
 ## SQL Dialect: Trino
 
@@ -31,77 +31,86 @@ SELECT * FROM "{catalogName}"."{schemaName}"."{tableName}"
 
 The `catalogName` for raw ServiceTitan data is auto-discovered by the explore skill and stored in `metadata.json` under `catalogs.servicetitan[].id`. You never need to hardcode it — read it from metadata. For semantic layers, it's the query catalog name (e.g., `investor_report`), also stored in `catalogs.semantic_layers[]`.
 
-## Two Ways to Query
+## Running Queries Through the Peaka MCP
 
-### 1. Execute Query API (Structured JSON)
+### Ad hoc SQL: `peaka_execute_sql_query`
 
-`POST /data/projects/{projectId}/queries/execute`
-
-Pass a structured body — Peaka builds the SQL for you:
+Pass the project ID and raw Trino SQL:
 
 ```json
 {
-  "from": [
-    {
-      "catalogName": "servicetitan_abc123",
-      "schemaName": "crm",
-      "tableName": "leads"
-    }
-  ],
-  "columns": ["id", "status", "createdOn", "source"],
-  "filters": { ... },
-  "orderBy": ["createdOn DESC"],
-  "limit": 100,
-  "offset": 0
+  "projectId": "AbC12345",
+  "query": "SELECT division, SUM(total) AS revenue FROM \"st_cat\".\"accounting\".\"invoices\" GROUP BY division ORDER BY revenue DESC"
 }
 ```
 
-**Fields:**
-- `from` (required): Array of table references — `catalogName`, `schemaName`, `tableName`
-- `columns` (optional): Column names to select. Omit for all columns.
-- `filters` (optional): Filter conditions (see Filters section below)
-- `orderBy` (optional): Array of sort expressions (e.g., `"amount DESC"`, `"createdOn ASC"`)
-- `limit` (optional): Max rows to return
-- `offset` (optional): Skip N rows
+If the SQL is not valid Trino (for example PostgreSQL `::` casts), Peaka rewrites it to Trino, runs it,
+and returns the SQL it ran as `ranAs`. Use `ranAs` for follow-up queries.
 
-**Response format:**
-```json
-{
-  "columns": [
-    {"catalogId": "...", "catalogName": "...", "schemaName": "...", "tableName": "...", "columnName": "..."}
-  ],
-  "data": [
-    [
-      {"name": "id", "displayName": "id", "dataType": "varchar", "value": "12345", "order": 0},
-      {"name": "status", "displayName": "status", "dataType": "varchar", "value": "Active", "order": 1}
-    ]
-  ]
-}
-```
+### Saved queries: `peaka_execute_query`
 
-Each row is an array of cell objects with `name`, `dataType`, and `value`. Always parse using the cell-object pattern (see Parsing section).
+Find the ID with `peaka_list_queries`, then pass `projectId` and `queryId`. The answer has the same shape.
 
-### 2. Create Query API (Raw SQL)
-
-`POST /data/projects/{projectId}/queries`
-
-Write raw Trino SQL directly:
+### Saving a query: `peaka_create_query`
 
 ```json
 {
   "displayName": "Monthly Revenue by Division",
-  "inputQuery": "SELECT division, report_month, SUM(total_revenue) as revenue FROM \"investor_report\".\"monthly\".\"monthly_revenue\" GROUP BY division, report_month ORDER BY report_month DESC",
+  "inputQuery": "SELECT division, report_month, SUM(total_revenue) AS revenue FROM \"investor_report\".\"monthly\".\"monthly_revenue\" GROUP BY division, report_month ORDER BY report_month DESC",
   "queryType": "PLAIN"
 }
 ```
 
-**Fields:**
-- `displayName` (required): Human-readable name
-- `inputQuery` (required): Raw Trino SQL
-- `queryType` (optional): `PLAIN` (default) or `MATERIALIZED`
-- `schedule` (optional, for MATERIALIZED only): `{"expression": "PT6H"}` — ISO-8601 duration
+- `queryType`: `PLAIN` (default) or `MATERIALIZED`
+- `schedule` (MATERIALIZED only): `{"type": "interval", "repeatDuration": "PT6H"}` with an ISO-8601 duration
+  (`PT15M`, `PT6H`, `P1D`), or `{"type": "cron", "cronExpression": "0 0 * * *", "timezone": "UTC"}`.
 
-**Materialized queries** are cached and refreshed on a schedule — useful for expensive aggregations. Schedule examples: `PT15M` (15 min), `PT6H` (6 hours), `P1D` (1 day).
+Materialized queries are stored and refreshed on a schedule, which suits expensive aggregations.
+
+## Reading the Answer
+
+```json
+{
+  "columns": [{"name": "division", "type": "varchar"}, {"name": "revenue", "type": "bigint"}],
+  "rows": [["HVAC", "1250000"], ["Plumbing", "830000"]],
+  "returnedRows": 2
+}
+```
+
+- `rows` is an array of arrays in `columns` order. Every value is a string or `null`; convert by the column
+  `type` (`"1250000"` for a `bigint`, `"2.5"` for a `double`). JSON and array columns arrive as JSON text.
+- `returnedRows` counts the rows in this answer, not in the whole result.
+
+When more rows follow, the answer also has:
+
+- `cursor`: pass it to `peaka_read_query_page` (with the same `projectId`) for the next page.
+- `note`: says that the rows are not the whole result.
+
+Other fields that may appear:
+
+| Field | Meaning |
+|---|---|
+| `running: true` | The query has no rows yet. Call `peaka_read_query_page` with the cursor. |
+| `truncatedCells`, `cellsCutTo` | Long values were cut to `cellsCutTo` characters. Select fewer columns to see more of them. |
+| `tooLarge: true` | One row does not fit an answer. Select fewer or shorter columns. |
+| `ranAs` | The Trino SQL Peaka ran in place of yours. |
+
+### Page size
+
+One answer holds up to `pageSize` rows (500 by default, at most 10,000) within the connection's answer size
+(40,000 characters by default). Wide rows mean fewer rows per answer. `maxChars` asks for a smaller answer;
+it cannot raise the connection's limit.
+
+### Large results
+
+1. **Aggregate in SQL first.** For totals, counts, or rankings, use `COUNT`, `SUM` and `GROUP BY`; never add
+   up rows across pages yourself.
+2. **Select only the columns you need.** `SELECT *` on wide tables returns only a few rows per answer.
+3. **Page when the rows themselves are needed.** Call `peaka_read_query_page` with the last cursor until no
+   cursor comes back. Read pages in order and within 5 minutes of each other. The query runs once; pages do
+   not re-run it, so do not use `LIMIT`/`OFFSET` to page.
+4. Once the next page is read, earlier cursors stop working. A passed or expired cursor returns an error;
+   run the query again.
 
 ## Trino SQL Reference
 
@@ -276,44 +285,6 @@ SELECT
 FROM monthly m
 LEFT JOIN prior_year p ON EXTRACT(MONTH FROM m.month) = EXTRACT(MONTH FROM p.month)
 ORDER BY m.month
-```
-
-## Parsing Cell-Object Responses
-
-The execute query API returns cell-object arrays. Always parse them:
-
-```python
-def parse_response(data):
-    """Convert Peaka cell-object response into list of dicts."""
-    rows = []
-    for row_data in data.get("data", []):
-        row = {}
-        for col in row_data:
-            name = col["name"]
-            val = col["value"]
-            dtype = col.get("dataType", "")
-            if val is None or val == "null":
-                row[name] = None
-            elif "decimal" in dtype.lower() or "double" in dtype.lower():
-                row[name] = float(val) if val else 0.0
-            elif "int" in dtype.lower() or "bigint" in dtype.lower():
-                row[name] = int(val) if val else 0
-            else:
-                row[name] = val
-        rows.append(row)
-    return rows
-```
-
-## SQL Transpilation
-
-If you need to convert queries to another dialect:
-
-`POST /sql/transpile/{dialect}`
-
-```json
-{
-  "query": "SELECT * FROM \"st_cat\".\"crm\".\"leads\" WHERE CAST(createdOn AS date) >= CURRENT_DATE - INTERVAL '30' DAY"
-}
 ```
 
 ## Common Trino Gotchas
